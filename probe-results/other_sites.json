@@ -1,0 +1,153 @@
+[
+ {
+  "url": "https://www.pokemon-card.com/robots.txt",
+  "status": 404,
+  "title": "404 Not Found | ポケモンカードゲーム公式ホームページ",
+  "images": [
+   "/include/images/globalmenu/event_btn_challenge.png",
+   "/include/images/globalmenu/event_btn_css.png",
+   "/include/images/globalmenu/event_btn_enjoy.png",
+   "/include/images/globalmenu/event_players_logo.png",
+   "/include/images/globalmenu/mypage_menu.png",
+   "/include/images/globalmenu/players_logo.png",
+   "https://www.pokemon-card.com/assets/images/og.png?v=1998061658402"
+  ],
+  "head": "<!DOCTYPE html>\n<html lang=\"ja\">\n<head>\n    <!-- Google Tag Manager -->\n<script>(function (w, d, s, l, i) {\n        w[l] = w[l] || []; w[l].push({\n            'gtm.start':\n                new Date().getTime(), event: 'gtm.js'\n        }); var f = d.getElementsByTagName(s)[0],\n            j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : ''; j.async = true; j.src =\n                'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f);\n    })(window, document, 'script', 'dataLayer', 'GTM-W68FNMV');</script>\n<!-- End Google Tag Manager -->\n\n<!-- Google Tag Manager Old -->\n<script>(function (w, d, s, l, i) {\n        w[l] = w[l] || []; w[l].push({\n            'gtm.start':\n                new Date().getTime(), event: 'gtm.js'\n        }); var f = d.getElementsByTagName(s)[0],\n            j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : ''; j.async = true; j.src =\n                'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f);\n    })(window, document, 'script', 'dataLayer', 'GTM-N26QZD7');</script>\n<!-- End Google Tag Manager -->\n\n<meta charset=\"utf-8\">\n<meta name=\"author\" content=\"（株）ポケモン,（株）クリーチャーズ\" />\n<meta name=\"keywords\" content=\"ポケモンカードゲーム,ポケカ,ポケモン,pokemon,\">\n<meta name=\"description\" content=\"ポケモンカードゲームの遊びかた、商品、イベント情報などをお届けする公式サイト。\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0,minimum-scale=1.0,maximum-scale=1.0\">\n<!--OGP-->\n<meta property=\"og:title\" content=\"4"
+ },
+ {
+  "url": "https://www.pokemon-card.com/card-search/details.php/card/40000/regu/all",
+  "status": 200,
+  "title": "ルージュラ | ポケモンカードゲーム公式ホームページ",
+  "images": [
+   "/assets/images/card_images/large/S8/040000_P_RUJURA.jpg",
+   "https://www.pokemon-card.com/assets/images/og.png?v=1998061658402"
+  ],
+  "head": null
+ },
+ {
+  "url": "https://www.pokemon-card.com/card-search/details.php/card/30000/regu/all",
+  "status": 200,
+  "title": "カード検索 | ポケモンカードゲーム公式ホームページ",
+  "images": [
+   "/include/images/globalmenu/event_btn_challenge.png",
+   "/include/images/globalmenu/event_btn_css.png",
+   "/include/images/globalmenu/event_btn_enjoy.png",
+   "/include/images/globalmenu/event_players_logo.png",
+   "/include/images/globalmenu/mypage_menu.png",
+   "/include/images/globalmenu/players_logo.png",
+   "https://www.pokemon-card.com/assets/images/og.png?v=1998061658402"
+  ],
+  "head": null
+ },
+ {
+  "url": "https://www.pokemon-card.com/card-search/details.php/card/10000/regu/all",
+  "status": 200,
+  "title": "カード検索 | ポケモンカードゲーム公式ホームページ",
+  "images": [
+   "/include/images/globalmenu/event_btn_challenge.png",
+   "/include/images/globalmenu/event_btn_css.png",
+   "/include/images/globalmenu/event_btn_enjoy.png",
+   "/include/images/globalmenu/event_players_logo.png",
+   "/include/images/globalmenu/mypage_menu.png",
+   "/include/images/globalmenu/players_logo.png",
+   "https://www.pokemon-card.com/assets/images/og.png?v=1998061658402"
+  ],
+  "head": null
+ },
+ {
+  "url": "https://www.pokemon-card.com/card-search/details.php/card/1000/regu/all",
+  "status": 200,
+  "title": "ヘラクロス | ポケモンカードゲーム公式ホームページ",
+  "images": [
+   "/assets/images/card_images/large/DP1/001000_P_HERAKUROSU.jpg",
+   "https://www.pokemon-card.com/assets/images/og.png?v=1998061658402"
+  ],
+  "head": null
+ },
+ {
+  "url": "https://limitlesstcg.com/robots.txt",
+  "status": 200,
+  "title": null,
+  "images": [],
+  "head": "User-agent: *\nDisallow:\n"
+ },
+ {
+  "url": "https://limitlesstcg.com/cards/jp",
+  "status": 200,
+  "title": "Card Database – Limitless",
+  "images": [
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/logo.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/social-preview.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/markets/promo/tcgplayer.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/web/patreon.png",
+   "https://s3.limitlesstcg.com/sets/jp/20th.png",
+   "https://s3.limitlesstcg.com/sets/jp/BGS.png",
+   "https://s3.limitlesstcg.com/sets/jp/BKB.png",
+   "https://s3.limitlesstcg.com/sets/jp/BKR.png",
+   "https://s3.limitlesstcg.com/sets/jp/BKW.png",
+   "https://s3.limitlesstcg.com/sets/jp/BKZ.png",
+   "https://s3.limitlesstcg.com/sets/jp/BKc.png",
+   "https://s3.limitlesstcg.com/sets/jp/BKt.png",
+   "https://s3.limitlesstcg.com/sets/jp/BKv.png",
+   "https://s3.limitlesstcg.com/sets/jp/BTV.png",
+   "https://s3.limitlesstcg.com/sets/jp/BW1b.png"
+  ],
+  "head": null
+ },
+ {
+  "url": "https://limitlesstcg.com/cards/jp/SV1S/1",
+  "status": 200,
+  "title": "サボネア - Scarlet ex (SV1S) #1 – Limitless",
+  "images": [
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/logo.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/markets/promo/tcgplayer.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/web/patreon.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/web/tournaments/city-xs.png",
+   "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/SV1S/SV1S_1_R_JP.png",
+   "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/SV1S/SV1S_1_R_JP_LG.png",
+   "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/SV1S/SV1S_1_R_JP_SM.png",
+   "https://s3.limitlesstcg.com/sets/jp/SV1S.png"
+  ],
+  "head": null
+ },
+ {
+  "url": "https://limitlesstcg.com/cards/jp/SM1S/1",
+  "status": 200,
+  "title": "キャタピー - Collection Sun (SM1S) #1 – Limitless",
+  "images": [
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/logo.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/markets/promo/tcgplayer.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/web/patreon.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/web/tournaments/city-xs.png",
+   "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/SM1S/SM1S_1_R_JP.png",
+   "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/SM1S/SM1S_1_R_JP_LG.png",
+   "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/SM1S/SM1S_1_R_JP_SM.png",
+   "https://s3.limitlesstcg.com/sets/jp/SM1S.png"
+  ],
+  "head": null
+ },
+ {
+  "url": "https://limitlesstcg.com/cards/jp/XY1/1",
+  "status": 404,
+  "title": "Page not found – Limitless",
+  "images": [
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/logo.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/social-preview.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/markets/promo/tcgplayer.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/web/patreon.png"
+  ],
+  "head": null
+ },
+ {
+  "url": "https://limitlesstcg.com/cards/jp/BW1/1",
+  "status": 404,
+  "title": "Page not found – Limitless",
+  "images": [
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/logo.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/social-preview.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/markets/promo/tcgplayer.png",
+   "https://limitless3.nyc3.cdn.digitaloceanspaces.com/web/patreon.png"
+  ],
+  "head": null
+ }
+]

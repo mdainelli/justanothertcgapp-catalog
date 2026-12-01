@@ -1,0 +1,169 @@
+{
+ "info_status": 200,
+ "games": [
+  {
+   "id": 1,
+   "display_name": "Magic: the Gathering",
+   "name": "Magic"
+  },
+  {
+   "id": 4,
+   "display_name": "Yu-Gi-Oh!",
+   "name": "Yu-Gi-Oh!"
+  },
+  {
+   "id": 5,
+   "display_name": "Pokémon",
+   "name": "Pokémon"
+  },
+  {
+   "id": 6,
+   "display_name": "Flesh and Blood",
+   "name": "Flesh and Blood"
+  },
+  {
+   "id": 8,
+   "display_name": "Digimon",
+   "name": "Digimon"
+  },
+  {
+   "id": 9,
+   "display_name": "Dragon Ball Super",
+   "name": "Dragon Ball Super"
+  },
+  {
+   "id": 10,
+   "display_name": "Cardfight!! Vanguard",
+   "name": "Vanguard"
+  },
+  {
+   "id": 15,
+   "display_name": "One Piece",
+   "name": "One Piece"
+  },
+  {
+   "id": 18,
+   "display_name": "Disney Lorcana",
+   "name": "Lorcana"
+  },
+  {
+   "id": 20,
+   "display_name": "Star Wars Unlimited",
+   "name": "Star Wars"
+  },
+  {
+   "id": 21,
+   "display_name": "Union Arena",
+   "name": "Union Arena"
+  },
+  {
+   "id": 22,
+   "display_name": "Riftbound | League of Legends",
+   "name": "Riftbound"
+  },
+  {
+   "id": 23,
+   "display_name": "Gundam",
+   "name": "Gundam"
+  },
+  {
+   "id": 24,
+   "display_name": "Sorcery: Contested Realm",
+   "name": "Sorcery"
+  },
+  {
+   "id": 26,
+   "display_name": "Palworld",
+   "name": "Palworld"
+  },
+  {
+   "id": 27,
+   "display_name": "Cyberpunk",
+   "name": "Cyberpunk"
+  }
+ ],
+ "pokemon_games": [
+  {
+   "id": 5,
+   "display_name": "Pokémon",
+   "name": "Pokémon"
+  }
+ ],
+ "expansions": 863,
+ "sample_blueprint": {
+  "id": 273488,
+  "name": "Zapdos",
+  "version": "Cosmos Holo 15/62 | WOTC Employees-Only ©1999 Wizards",
+  "game_id": 5,
+  "category_id": 73,
+  "expansion_id": 1468,
+  "fixed_properties": {
+   "collector_number": "15/62 ©1999",
+   "pokemon_rarity": "Holo Rare"
+  },
+  "editable_properties": [
+   {
+    "name": "condition",
+    "type": "string",
+    "default_value": "Near Mint",
+    "possible_values": [
+     "Mint",
+     "Near Mint",
+     "Slightly Played",
+     "Moderately Played",
+     "Played",
+     "Poor"
+    ]
+   },
+   {
+    "name": "signed",
+    "type": "boolean",
+    "default_value": "false",
+    "possible_values": [
+     true,
+     false
+    ]
+   },
+   {
+    "name": "altered",
+    "type": "boolean",
+    "default_value": "false",
+    "possible_values": [
+     true,
+     false
+    ]
+   },
+   {
+    "name": "pokemon_language",
+    "type": "string",
+    "default_value": "en",
+    "possible_values": [
+     "en",
+     "fr",
+     "de",
+     "it",
+     "es",
+     "pt",
+     "nl"
+    ]
+   }
+  ],
+  "card_market_ids": [],
+  "tcg_player_id": null,
+  "scryfall_id": null,
+  "image_url": "https://cardtrader.com/uploads/blueprints/image/273488/preview_zapdos-cosmos-holo-15-62-wotc-employees-only-1999-wizards-theme-deck-blisters-exclusives.jpg",
+  "image": {
+   "url": "/uploads/blueprints/image/273488/zapdos-cosmos-holo-15-62-wotc-employees-only-1999-wizards-theme-deck-blisters-exclusives.jpg",
+   "show": {
+    "url": "/uploads/blueprints/image/273488/show_zapdos-cosmos-holo-15-62-wotc-employees-only-1999-wizards-theme-deck-blisters-exclusives.jpg"
+   },
+   "preview": {
+    "url": "/uploads/blueprints/image/273488/preview_zapdos-cosmos-holo-15-62-wotc-employees-only-1999-wizards-theme-deck-blisters-exclusives.jpg"
+   },
+   "social": {
+    "url": "/uploads/blueprints/image/273488/social_zapdos-cosmos-holo-15-62-wotc-employees-only-1999-wizards-theme-deck-blisters-exclusives.jpg"
+   }
+  },
+  "back_image": null
+ }
+}
