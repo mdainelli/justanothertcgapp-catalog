@@ -430,3 +430,96 @@ def test_stray_numbers_in_old_set_use_names():
     ct = FakeCT([{"id": 1, "code": "gls", "name": "n"}],
                 {1: [ct_bp("Brock's Zubat Lv.11"), ct_bp("Erika's Bellsprout Lv.15", "069"), ct_bp("Other"), ct_bp("Y")]})
     assert run_ct(sets, cards, ct, species={"ズバット": "Zubat"})[0] == 1
+
+
+# ---- CardTrader card lists for sets TCGdex lists without cards ----
+def ct_v(name, number, version=None):
+    d = ct_bp(name, number)
+    if version:
+        d["version"] = version
+    return d
+
+
+def empty_set(set_id, official, name="ハートゴールドコレクション"):
+    return {"id": set_id, "name": name, "serie": {"id": "L", "name": "LEGEND"},
+            "cardCount": {"official": official, "total": official}, "cards": []}
+
+
+def run_lists(sets, cards, client, names=None, species=None):
+    logs = []
+    n = bp.add_cardtrader_card_lists("ja", sets, cards, client, names or {}, species or {}, log=logs.append)
+    return n, logs
+
+
+def test_ct_list_fills_empty_set_with_japanese_names():
+    sets, cards = [empty_set("L1a", 4)], []
+    bps = [ct_v("Weedle", "001", "001/004"), ct_v("Ho-Oh Legend", "002", "002/004"),
+           ct_v("Slowking", "003", "Holo Rare | 003/004"), ct_v("Slowking", "003/004m", "Mirror Card 3/004"),
+           ct_v("Bill", "004", "004/004"), ct_v("Alph Lithograph", "005", "005/004"),
+           ct_v("Grass Energy", None, "2009"), ct_v("HeartGold Collection Booster", None)]
+    ct = FakeCT([{"id": 9, "code": "l1", "name": "HeartGold Collection"}], {9: bps})
+    species = {"ビードル": "Weedle", "ホウオウ": "Ho-Oh", "ヤドキング": "Slowking"}
+    n, logs = run_lists(sets, cards, ct, names={"L1a": "HeartGold Collection"}, species=species)
+    assert n == 1 and "L1a=l1" in logs[-1]
+    assert [c["localId"] for c in sets[0]["cards"]] == ["001", "002", "003", "004", "005"]
+    assert [c["name"] for c in cards] == ["ビードル", "ホウオウLEGEND", "ヤドキング", "Bill", "Alph Lithograph"]
+    slowking = cards[2]
+    assert slowking["id"] == "L1a-003" and slowking["set"] == {"id": "L1a", "name": "ハートゴールドコレクション"}
+    assert slowking["altImageSource"] == "cardtrader" and slowking["dataSource"] == "cardtrader"
+    assert "Slowking" in slowking["altImage"] and sets[0]["cards"][2]["altImage"] == slowking["altImage"]
+    assert sets[0]["cardCount"] == {"official": 4, "total": 5} and sets[0]["cardsSource"] == "cardtrader"
+
+
+def test_ct_list_name_beats_colliding_code():
+    # CardTrader "bw1b" is Black Collection, while TCGdex BW1b is White Collection: the English name decides
+    sets, cards = [empty_set("BW1b", 3, "ホワイトコレクション")], []
+    ct = FakeCT([{"id": 1, "code": "bw1b", "name": "Black Collection"}, {"id": 2, "code": "bw1", "name": "White Collection"}],
+                {1: [ct_v("Sewaddle", f"00{i}/003") for i in (1, 2, 3)],
+                 2: [ct_v("Snivy", f"00{i}", f"00{i}/003") for i in (1, 2, 3)]})
+    n, _ = run_lists(sets, cards, ct, names={"BW1b": "White Collection"}, species={"ツタージャ": "Snivy"})
+    assert n == 1 and ct.calls == [2] and {c["name"] for c in cards} == {"ツタージャ"}
+
+
+def test_ct_list_code_only_needs_matching_total():
+    sets, cards = [empty_set("DS", 3)], []
+    ct = FakeCT([{"id": 1, "code": "ds", "name": "EX Delta Species"}], {1: [ct_v("A", f"00{i}", f"{i}/113") for i in (1, 2, 3)]})
+    n, logs = run_lists(sets, cards, ct)
+    assert n == 0 and cards == [] and sets[0]["cards"] == [] and "still empty: DS" in logs[-1]
+
+
+def test_ct_list_wrong_official_count_fixed_by_name_match():
+    sets, cards = [empty_set("L2", 3, "よみがえる伝説")], []
+    ct = FakeCT([{"id": 1, "code": "l2", "name": "Reviving Legends"}], {1: [ct_v("A", f"00{i}", f"00{i}/004") for i in (1, 2, 3, 4)]})
+    n, _ = run_lists(sets, cards, ct, names={"L2": "Reviving Legends"})
+    assert n == 1 and len(cards) == 4 and sets[0]["cardCount"]["official"] == 4
+
+
+def test_ct_list_skips_chinese_sets_full_sets_and_errors():
+    full = {"id": "S9", "name": "x", "cardCount": {"official": 1}, "cards": [{"id": "S9-001", "localId": "001"}]}
+    sets, cards = [empty_set("CS1a", 3), full], []
+    ct = FakeCT([{"id": 1, "code": "cs1a", "name": "n"}, {"id": 2, "code": "s9", "name": "n"}], {})
+    assert run_lists(sets, cards, ct)[0] == 0 and ct.calls == [] and cards == []
+    assert run_lists([empty_set("L1a", 3)], [], FakeCT([], {}, fail=True))[0] == 0
+    assert run_lists([empty_set("L1a", 3)], [], None)[0] == 0
+
+
+def test_japanese_card_name_prefixes_and_suffixes():
+    sp = {"Groudon": "グラードン", "Charizard": "リザードン", "Vulpix": "ロコン", "Mr. Mime": "バリヤード"}
+    assert bp.japanese_card_name("Primal Groudon ex", sp) == "ゲンシグラードンex"
+    assert bp.japanese_card_name("M Charizard EX", sp) == "MリザードンEX"
+    assert bp.japanese_card_name("Alolan Vulpix", sp) == "アローラロコン"
+    assert bp.japanese_card_name("Mr. Mime", sp) == "バリヤード"
+    assert bp.japanese_card_name("Charizard Star", sp) == "Charizard Star"
+    assert bp.japanese_card_name("Professor Elm's Training Method", sp) == "Professor Elm's Training Method"
+
+
+def test_fetch_content_ja_fills_empty_set_before_images():
+    base = f"{bp.API}/ja"
+    db = {f"{base}/sets": [{"id": "L1a", "name": "H"}], f"{base}/sets/L1a": empty_set("L1a", 3, "H")}
+    ct = FakeCT([{"id": 1, "code": "l1", "name": "HeartGold Collection"}], {1: [ct_v("A", f"00{i}", f"00{i}/003") for i in (1, 2, 3)]})
+    heads = []
+    c = bp.fetch_pack_content("ja", get=fake_get(db), head=lambda url: heads.append(url) or 404, cardtrader=ct,
+                              log=lambda *_: None)
+    assert [x["id"] for x in c["cards"]] == ["L1a-001", "L1a-002", "L1a-003"]
+    assert len(c["sets"][0]["cards"]) == 3
+    assert any("/ja/L/L1a/001/" in u for u in heads)  # the TCGdex asset server is still tried first
