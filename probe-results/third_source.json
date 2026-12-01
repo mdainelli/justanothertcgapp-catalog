@@ -1,0 +1,206 @@
+{
+ "limitless": [
+  {
+   "path": "SV-P/1",
+   "status": 404,
+   "title": "Page not found – Limitless",
+   "imgs": []
+  },
+  {
+   "path": "SV-P/100",
+   "status": 404,
+   "title": "Page not found – Limitless",
+   "imgs": []
+  },
+  {
+   "path": "SV-P/250",
+   "status": 404,
+   "title": "Page not found – Limitless",
+   "imgs": []
+  },
+  {
+   "path": "M-P/1",
+   "status": 404,
+   "title": "Page not found – Limitless",
+   "imgs": []
+  },
+  {
+   "path": "M-P/50",
+   "status": 404,
+   "title": "Page not found – Limitless",
+   "imgs": []
+  },
+  {
+   "path": "MP/1",
+   "status": 200,
+   "title": "チコリータ - Mega Promotional Cards (MP) #1 – Limitless",
+   "imgs": [
+    "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/MP/MP_1_R_JP.png",
+    "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/MP/MP_1_R_JP_LG.png",
+    "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/MP/MP_1_R_JP_SM.png"
+   ]
+  },
+  {
+   "path": "neo4/1",
+   "status": 404,
+   "title": "Page not found – Limitless",
+   "imgs": []
+  },
+  {
+   "path": "PMCG1/1",
+   "status": 404,
+   "title": "Page not found – Limitless",
+   "imgs": []
+  },
+  {
+   "path": "SM-P/1",
+   "status": 404,
+   "title": "Page not found – Limitless",
+   "imgs": []
+  },
+  {
+   "path": "SVP/1",
+   "status": 200,
+   "title": "ピカチュウ - Scarlet &amp; Violet Promotional Cards (SVP) #1 – Limitless",
+   "imgs": [
+    "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/SVP/SVP_1_R_JP.png",
+    "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/SVP/SVP_1_R_JP_LG.png",
+    "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/SVP/SVP_1_R_JP_SM.png"
+   ]
+  },
+  {
+   "path": "https://limitlesstcg.com/cards/jp/SV-P",
+   "status": 404,
+   "count_imgs": 4,
+   "sample": [
+    "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/logo.png",
+    "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/social-preview.png",
+    "https://limitless3.nyc3.cdn.digitaloceanspaces.com/markets/promo/tcgplayer.png",
+    "https://limitless3.nyc3.cdn.digitaloceanspaces.com/web/patreon.png"
+   ]
+  },
+  {
+   "path": "https://limitlesstcg.com/cards/jp/M-P",
+   "status": 404,
+   "count_imgs": 4,
+   "sample": [
+    "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/logo.png",
+    "https://limitless3.nyc3.cdn.digitaloceanspaces.com/limitless/social-preview.png",
+    "https://limitless3.nyc3.cdn.digitaloceanspaces.com/markets/promo/tcgplayer.png",
+    "https://limitless3.nyc3.cdn.digitaloceanspaces.com/web/patreon.png"
+   ]
+  }
+ ],
+ "official": [
+  {
+   "q": "regulation_sidebar_form=all&pg=1",
+   "status": 200,
+   "keys": [
+    "result",
+    "errMsg",
+    "thisPage",
+    "maxPage",
+    "hitCnt",
+    "cardStart",
+    "cardEnd",
+    "searchCondition",
+    "regulation",
+    "cardList"
+   ],
+   "maxPage": 1,
+   "hitCnt": 38,
+   "sample": [
+    {
+     "cardID": "1056",
+     "cardThumbFile": "/assets/images/card_images/large/DP1/001056_P_SONANSU.jpg",
+     "cardNameAltText": "ソーナンス",
+     "cardNameViewText": "ソーナンス"
+    },
+    {
+     "cardID": "1010",
+     "cardThumbFile": "/assets/images/card_images/large/DP1/001010_P_NAETORU.jpg",
+     "cardNameAltText": "ナエトル",
+     "cardNameViewText": "ナエトル"
+    },
+    {
+     "cardID": "1011",
+     "cardThumbFile": "/assets/images/card_images/large/DP1/001011_P_HAYASHIGAME.jpg",
+     "cardNameAltText": "ハヤシガメ",
+     "cardNameViewText": "ハヤシガメ"
+    }
+   ]
+  },
+  {
+   "q": "regulation_sidebar_form=all&pg=1&keyword=%E3%83%97%E3%83%AD%E3%83%A2",
+   "status": 200,
+   "keys": [
+    "result",
+    "errMsg",
+    "thisPage",
+    "maxPage",
+    "hitCnt",
+    "cardStart",
+    "cardEnd",
+    "searchCondition",
+    "regulation",
+    "cardList"
+   ],
+   "maxPage": 1,
+   "hitCnt": 38,
+   "sample": [
+    {
+     "cardID": "1056",
+     "cardThumbFile": "/assets/images/card_images/large/DP1/001056_P_SONANSU.jpg",
+     "cardNameAltText": "ソーナンス",
+     "cardNameViewText": "ソーナンス"
+    },
+    {
+     "cardID": "1010",
+     "cardThumbFile": "/assets/images/card_images/large/DP1/001010_P_NAETORU.jpg",
+     "cardNameAltText": "ナエトル",
+     "cardNameViewText": "ナエトル"
+    },
+    {
+     "cardID": "1011",
+     "cardThumbFile": "/assets/images/card_images/large/DP1/001011_P_HAYASHIGAME.jpg",
+     "cardNameAltText": "ハヤシガメ",
+     "cardNameViewText": "ハヤシガメ"
+    }
+   ]
+  },
+  {
+   "id": "44000",
+   "status": 200,
+   "title": "タイカイデン | ポケモンカードゲーム公式ホームページ",
+   "subtext": [
+    " "
+   ],
+   "img": [
+    "/assets/images/card_images/large/WCS23/044000_P_TAIKAIDEN.jpg"
+   ]
+  },
+  {
+   "id": "46000",
+   "status": 200,
+   "title": "ゴクリン | ポケモンカードゲーム公式ホームページ",
+   "subtext": [
+    " "
+   ],
+   "img": [
+    "/assets/images/card_images/large/SV7/046000_P_GOKURIN.jpg"
+   ]
+  },
+  {
+   "id": "48000",
+   "status": 200,
+   "title": "クルマユ | ポケモンカードゲーム公式ホームページ",
+   "subtext": [
+    " "
+   ],
+   "img": [
+    "/assets/images/card_images/large/SV11W/048000_P_KURUMAYU.jpg"
+   ]
+  }
+ ],
+ "ct": []
+}
