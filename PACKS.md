@@ -87,6 +87,21 @@ fallisce senza pubblicare. Le richieste usano User-Agent proprio, 8 richieste in
 Build locale di prova: `python3 scripts/build_packs.py --only-set swsh12.5 --out /tmp/dist` (mai da pubblicare).
 Test (senza rete): `python3 -m pytest scripts/tests/test_build_packs.py`.
 
+Solo `ja`, dopo CardTrader: per le carte ancora senza `image` e `altImage` la build prova Limitless TCG (terza fonte,
+immagini JP). URL candidato `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/{CODE}/{CODE}_{N}_R_JP.png`, con
+`N` = numero senza zeri iniziali e `CODE` = id del set TCGdex (eccezioni: `SV-P` -> `SVP`, `M-P` -> `MP`); le serie
+PMCG, neo, VS, web, e, PCG (che Limitless non ha) sono saltate. Un HEAD (8 in parallelo): 200 -> `altImage` = URL e
+`altImageSource` = `"limitless"` sulla carta e nella lista del set; errore o irraggiungibile = mancante, la build non
+fallisce. Il numero di immagini aggiunte e' nel log.
+
+CardTrader, set vecchi: tabella di alias esplicita id TCGdex -> `code` CardTrader (PMCG1 `1ep`, PMCG2 `jun`, PMCG3 `myf`,
+PMCG4 `rog`, PMCG5 `gls`, PMCG6 `gcd`, neo1 `gstnw`, neo2 `ctr`, neo3 `awl`, neo4 `del`, VS1 `pvs`, web1 `pwe`, SM1p
+`sm1plus`) controllata prima di codice/nome. Nei set senza numeri i nomi si confrontano interi e senza distinzione
+di maiuscole, tolto il suffisso di livello (" Lv.11"); il nome inglese usa la tabella specie piu' prefissi
+(わるい Dark, ひかる Shining, ライト Light) e proprietari ("XのY" -> "X's Y": タケシ Brock, カスミ Misty, マチス Lt. Surge,
+エリカ Erika, ナツメ Sabrina, キョウ Koga, カツラ Blaine, サカキ Giovanni, ロケット団/R団 Rocket, ...). Match solo se un
+unico blueprint ha esattamente quel nome, altrimenti niente (mai una foto sbagliata).
+
 ## English
 
 Weekly (Mondays 03:17 UTC) and on demand, the `build-packs.yml` Action downloads every set and full card details
@@ -121,3 +136,18 @@ full-size `https://cardtrader.com` + `image.url`, else `image_url`) and `altImag
 and to its entry in the set's card list. New fields, `schemaVersion` unchanged. To refresh the two tables (new
 sets/Pokemon) regenerate them from the app: `JapaneseSetNames.kt` -> JSON `{ "setId": "English name" }` sorted by key;
 `ja_species.tsv` copied as is.
+
+`ja` only, after CardTrader: cards still without `image` and `altImage` are tried on Limitless TCG (third source,
+Japanese images). Candidate URL `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/{CODE}/{CODE}_{N}_R_JP.png`,
+`N` = number without leading zeros, `CODE` = TCGdex set id (exceptions: `SV-P` -> `SVP`, `M-P` -> `MP`); the series
+PMCG, neo, VS, web, e, PCG (not on Limitless) are skipped. One HEAD each (8 in parallel): 200 -> `altImage` = URL and
+`altImageSource` = `"limitless"` on the card and in the set's card list; an error or unreachable host counts as
+missing and never fails the build. The number of added images is logged.
+
+CardTrader, old sets: an explicit alias table TCGdex id -> CardTrader `code` (PMCG1 `1ep`, PMCG2 `jun`, PMCG3 `myf`,
+PMCG4 `rog`, PMCG5 `gls`, PMCG6 `gcd`, neo1 `gstnw`, neo2 `ctr`, neo3 `awl`, neo4 `del`, VS1 `pvs`, web1 `pwe`, SM1p
+`sm1plus`) is checked before code/name matching. In sets without numbers, full names are compared exactly
+(case-insensitive) after stripping the level suffix (" Lv.11"); the English name is the species table plus prefixes
+(わるい Dark, ひかる Shining, ライト Light) and owners ("XのY" -> "X's Y": タケシ Brock, カスミ Misty, マチス Lt. Surge,
+エリカ Erika, ナツメ Sabrina, キョウ Koga, カツラ Blaine, サカキ Giovanni, ロケット団/R団 Rocket, ...). A card matches
+only when exactly one blueprint has that exact name, otherwise nothing (never a wrong photo).

@@ -194,7 +194,8 @@ def test_ja_images_added_from_asset_server():
         seen.append(url)
         return 200 if "/001/" in url else 404
 
-    c = bp.fetch_pack_content("ja", get=fake_get(make_ja_db()), head=head, log=lambda *_: None)
+    c = bp.fetch_pack_content("ja", get=fake_get(make_ja_db()), head=head, limitless_head=lambda url: 404,
+                              log=lambda *_: None)
     assert sorted(seen) == [f"{bp.ASSETS}/ja/SM/SM1%2B/001/low.webp", f"{bp.ASSETS}/ja/SM/SM1%2B/002/low.webp"]
     by = {x["id"]: x for x in c["cards"]}
     assert by["SM1+-1"]["image"] == f"{bp.ASSETS}/ja/SM/SM1+/001"
@@ -349,3 +350,83 @@ def test_fetch_content_ja_uses_injected_cardtrader():
     ct = FakeCT([{"id": 1, "code": "a1", "name": "A"}], {1: [ct_bp("X", "1"), ct_bp("Y", "2")]})
     c = bp.fetch_pack_content("ja", get=fake_get(db), head=lambda url: 404, cardtrader=ct, log=lambda *_: None)
     assert all(x["altImageSource"] == "cardtrader" for x in c["cards"] if x["id"].startswith("a1"))
+
+
+# ---- Limitless, aliases, Lv suffix, owner/prefix names ----
+def test_limitless_url_mapping_and_skips():
+    c = {"id": "x", "localId": "001", "set": {"id": "SV-P"}}
+    assert bp.limitless_url(c, "SV") == f"{bp.LIMITLESS_CDN}/SVP/SVP_1_R_JP.png"
+    assert bp.limitless_url({"localId": "050", "set": {"id": "M-P"}}, "M").endswith("/MP/MP_50_R_JP.png")
+    assert bp.limitless_url({"localId": "12", "set": {"id": "SM3p"}}, "SM").endswith("/SM3p/SM3p_12_R_JP.png")
+    for serie in ("PMCG", "neo", "VS", "web", "e", "PCG"):
+        assert bp.limitless_url({"localId": "1", "set": {"id": "q"}}, serie) is None
+    assert bp.limitless_url({"localId": "?", "set": {"id": "SV-P"}}, "SV") is None
+
+
+def test_add_limitless_images_head_and_failures():
+    sets, cards = ja_sets_cards("SV-P", "P", [("001", "A"), ("002", "B"), ("003", "C"), ("004", "D")])
+    sets[0]["serie"] = {"id": "SV"}
+    cards[3]["altImage"] = "https://cardtrader.com/x.jpg"
+    cards[3]["altImageSource"] = "cardtrader"
+
+    def head(url):
+        if url.endswith("SVP_1_R_JP.png"):
+            return 200
+        if url.endswith("SVP_2_R_JP.png"):
+            raise bp.BuildError("down")
+        return 404
+
+    n = bp.add_limitless_images("ja", sets, cards, head=head, log=lambda *_: None)
+    assert n == 1
+    assert cards[0]["altImage"].endswith("SVP_1_R_JP.png") and cards[0]["altImageSource"] == "limitless"
+    assert sets[0]["cards"][0]["altImageSource"] == "limitless"
+    assert "altImage" not in cards[1] and "altImage" not in cards[2]
+    assert cards[3]["altImageSource"] == "cardtrader"
+
+
+def test_ct_alias_match_beats_code_and_name():
+    sets, cards = ja_sets_cards("PMCG2", "x", [("001", "ニドラン♀")])
+    ct = FakeCT([{"id": 1, "code": "pmcg2", "name": "Wrong"}, {"id": 2, "code": "jun", "name": "Pokémon Jungle"}],
+                {1: [ct_bp("Nidoran F")], 2: [ct_bp("Nidoran ♀"), ct_bp("Oddish")]})
+    n, _ = run_ct(sets, cards, ct, species={"ニドラン♀": "Nidoran ♀"})
+    assert n == 1 and ct.calls == [2]
+    assert all(bp.CT_SET_ALIASES[k] for k in ("PMCG1", "neo4", "VS1", "web1", "SM1p"))
+
+
+def test_strip_level_and_exact_match():
+    assert bp.strip_level("Brock's Zubat Lv.11") == "Brock's Zubat"
+    assert bp.strip_level("Dark Gloom Lv. 21 (Holo)") == "Dark Gloom"
+    assert bp.strip_level("Pikachu") == "Pikachu"
+    sets, cards = ja_sets_cards("neo1", "x", [("1", "ヒノアラシ")])
+    ct = FakeCT([{"id": 1, "code": "gstnw", "name": "n"}], {1: [ct_bp("Cyndaquil Lv.12"), ct_bp("Cyndaquil Holo Lv.12")]})
+    n, _ = run_ct(sets, cards, ct, species={"ヒノアラシ": "Cyndaquil"})
+    assert n == 1 and cards[0]["altImage"].endswith("preview_Cyndaquil Lv.12.jpg")
+
+
+def test_owner_and_prefix_names():
+    sp = {"ズバット": "Zubat", "ナゾノクサ": "Oddish", "ギャラドス": "Gyarados", "ゴルバット": "Golbat",
+          "コイル": "Magnemite"}
+    assert bp.english_card_name("タケシのズバット", sp) == ("Brock's Zubat", False)
+    assert bp.english_card_name("マチスのコイル", sp) == ("Lt. Surge's Magnemite", False)
+    assert bp.english_card_name("ロケット団のズバット", sp) == ("Rocket's Zubat", False)
+    assert bp.english_card_name("わるいゴルバット", sp) == ("Dark Golbat", False)
+    assert bp.english_card_name("ひかるギャラドス", sp) == ("Shining Gyarados", False)
+    assert bp.english_card_name("ズバット", sp) == ("Zubat", True)
+    assert bp.english_card_name("タケシのミュウ", sp) is None
+    sets, cards = ja_sets_cards("PMCG5", "x", [("1", "タケシのズバット"), ("2", "エリカのナゾノクサ"),
+                                               ("3", "わるいゴルバット")])
+    ct = FakeCT([{"id": 1, "code": "gls", "name": "n"}],
+                {1: [ct_bp("Brock's Zubat Lv.11"), ct_bp("Zubat Lv.9"), ct_bp("Erika's Oddish Lv.10"),
+                     ct_bp("Erika's Oddish Lv.15"), ct_bp("Dark Golbat Lv.30")]})
+    n, _ = run_ct(sets, cards, ct, species=sp)
+    assert n == 2
+    assert cards[0]["altImage"].endswith("Brock's Zubat Lv.11.jpg")
+    assert "altImage" not in cards[1]  # two Erika's Oddish: ambiguous, no photo
+    assert cards[2]["altImage"].endswith("Dark Golbat Lv.30.jpg")
+
+
+def test_stray_numbers_in_old_set_use_names():
+    sets, cards = ja_sets_cards("PMCG5", "x", [("1", "タケシのズバット")])
+    ct = FakeCT([{"id": 1, "code": "gls", "name": "n"}],
+                {1: [ct_bp("Brock's Zubat Lv.11"), ct_bp("Erika's Bellsprout Lv.15", "069"), ct_bp("Other"), ct_bp("Y")]})
+    assert run_ct(sets, cards, ct, species={"ズバット": "Zubat"})[0] == 1
