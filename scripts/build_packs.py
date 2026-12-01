@@ -164,6 +164,7 @@ class CardTraderClient:
 
     def __init__(self, token, opener=urllib.request.urlopen, sleep=time.sleep, retries=5):
         self.token, self.opener, self.sleep, self.retries = token, opener, sleep, retries
+        self._cache = {}  # the card-list step and the image step ask for the same expansions and blueprints
 
     def _get(self, path):
         last = None
@@ -185,6 +186,11 @@ class CardTraderClient:
         raise BuildError(f"CardTrader {path}: giving up after {self.retries} attempts ({last})")
 
     def pokemon_expansions(self):
+        if "expansions" not in self._cache:
+            self._cache["expansions"] = self._pokemon_expansions()
+        return self._cache["expansions"]
+
+    def _pokemon_expansions(self):
         games = self._get("/games")
         games = games.get("array", games) if isinstance(games, dict) else games
         ids = {g["id"] for g in games if "pok" in (str(g.get("name", "")) + str(g.get("display_name", ""))).lower()}
@@ -192,7 +198,10 @@ class CardTraderClient:
         return [e for e in self._get("/expansions") if e.get("game_id") in ids]
 
     def blueprints(self, expansion_id):
-        return self._get(f"/blueprints/export?expansion_id={int(expansion_id)}")
+        key = ("blueprints", int(expansion_id))
+        if key not in self._cache:
+            self._cache[key] = self._get(f"/blueprints/export?expansion_id={int(expansion_id)}")
+        return self._cache[key]
 
 
 def make_cardtrader_client(env=None):
@@ -233,6 +242,7 @@ def is_sealed(bp):
 CT_SET_ALIASES = {
     "PMCG1": "1ep", "PMCG2": "jun", "PMCG3": "myf", "PMCG4": "rog", "PMCG5": "gls", "PMCG6": "gcd",
     "neo1": "gstnw", "neo2": "ctr", "neo3": "awl", "neo4": "del", "VS1": "pvs", "web1": "pwe", "SM1p": "sm1plus",
+    "ADV1": "exp", "ADV5": "uns", "CP6": "ep20", "XY11a": "xy11f", "XY11b": "xy11",
 }
 LV_RE = re.compile(r"\s+Lv\.?\s*\d+.*$", re.I)
 # Japanese owner prefix ("XのY") -> English owner as CardTrader writes it ("X's Y")
@@ -370,6 +380,166 @@ def add_cardtrader_images(lang, sets, cards, client, set_names=None, species=Non
         return 0
 
 
+# ---- CardTrader card lists (ja only, first step): sets that TCGdex lists without any card ----
+# TCGdex knows about 80 Japanese sets (ADV, LEGEND, BW, XY, early S: HeartGold Collection, Shiny Star V...) only by
+# name and count, with an empty card list, so the app hides them. Their card list is rebuilt from CardTrader.
+CT_LIST_SKIP_PREFIXES = ("CS",)  # Chinese sets filed under ja on TCGdex: not Japanese cards
+CT_LIST_MIN_SHARE = 0.8  # share of the official count the CardTrader expansion must cover to be trusted
+DENOM_RE = re.compile(r"\d+\s*[a-z]?\s*/\s*0*(\d+)", re.I)
+CT_NAME_SUFFIXES = {"ex", "EX", "GX", "V", "VMAX", "VSTAR", "V-UNION", "LV.X", "LEGEND", "BREAK", "Prime", "G", "GL",
+                    "FB", "C", "4", "E", "δ", "TAG", "TEAM"}
+CT_NAME_PREFIXES = {"Alolan": "アローラ", "Galarian": "ガラル", "Hisuian": "ヒスイ", "Paldean": "パルデア", "Mega": "M",
+                    "M": "M", "Primal": "ゲンシ", "Team Rocket's": "ロケット団の", "Rocket's": "ロケット団の"}
+
+
+def blueprint_denominator(bp):
+    """Printed set total of a blueprint ("039/070" -> 70), from its collector number or version; None if absent."""
+    for raw in (blueprint_number(bp), bp.get("version")):
+        m = DENOM_RE.search(str(raw or ""))
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def list_blueprints(blueprints, total):
+    """Number -> blueprint for the cards of a set printed as "n/total" (secret cards past the total included);
+    numbered blueprints without a printed total are kept too. Several printings of one number (mirror, "011h"...):
+    the plainest collector number wins, then one with the printed total."""
+    by_number = {}
+    for b in blueprints:
+        denom = blueprint_denominator(b)
+        if is_sealed(b) or not blueprint_number(b) or denom not in (None, total):
+            continue
+        n = number_part(blueprint_number(b))
+        if n is None or n <= 0:
+            continue
+        by_number.setdefault(n, []).append(b)
+    return {n: sorted(hits, key=lambda b: (len(re.sub(r"[\d/\s]", "", blueprint_number(b))),
+                                           blueprint_denominator(b) is None))[0]
+            for n, hits in by_number.items()}
+
+
+def covers(chosen, total):
+    """True when the chosen blueprints cover CT_LIST_MIN_SHARE of the set and enough of them print "n/total"."""
+    within = sum(1 for n in chosen if n <= total)
+    explicit = sum(1 for b in chosen.values() if blueprint_denominator(b) == total)
+    return within >= total * CT_LIST_MIN_SHARE and explicit >= max(3, len(chosen) * 0.3)
+
+
+def list_expansion(set_doc, expansions, set_names, client):
+    """(expansion, number -> blueprint, printed total) for a set without cards, or None. Candidates in order: same
+    English name, alias table, same code; the first whose blueprints cover the official count printed "n/official"
+    wins (CardTrader codes do not always follow TCGdex ids: "bw1b" is Black Collection, TCGdex BW1a). TCGdex has a
+    wrong official count for a few sets (Reviving Legends: 70, printed /080): a candidate found by name or alias may
+    then use its own printed total instead; a candidate found only by code may not."""
+    official = (set_doc.get("cardCount") or {}).get("official") or 0
+    if official <= 0:
+        return None
+    english = norm_set_name(set_names.get(set_doc.get("id"), ""))
+    alias = CT_SET_ALIASES.get(set_doc.get("id"), "")
+    sid = (set_doc.get("id") or "").lower()
+    candidates = [(e, True) for e in expansions if english and norm_set_name(e.get("name")) == english]
+    candidates += [(e, True) for e in expansions if alias and (e.get("code") or "").lower() == alias]
+    candidates += [(e, False) for e in expansions if sid and (e.get("code") or "").lower() == sid]
+    seen, fallback = set(), None
+    for exp, trusted in candidates:
+        if exp.get("id") in seen:
+            continue
+        seen.add(exp.get("id"))
+        blueprints = client.blueprints(exp["id"])
+        chosen = list_blueprints(blueprints, official)
+        if covers(chosen, official):
+            return exp, chosen, official
+        if trusted and fallback is None:
+            denoms = [d for d in (blueprint_denominator(b) for b in blueprints if not is_sealed(b)) if d]
+            printed = max(set(denoms), key=denoms.count) if denoms else None
+            if printed and printed != official:
+                chosen = list_blueprints(blueprints, printed)
+                if covers(chosen, printed):
+                    fallback = (exp, chosen, printed)
+    return fallback
+
+
+def japanese_card_name(en_name, species_en_ja):
+    """Japanese name for a CardTrader (English) card name when it is a species, with a safe prefix (region, Mega,
+    Team Rocket's) and Latin suffixes ("ex", "LEGEND", "LV.X"...), written as TCGdex does ("ホウオウLEGEND");
+    any other name (Trainers, Energies, unknown words) stays in English."""
+    name = (en_name or "").strip()
+    if name in species_en_ja:
+        return species_en_ja[name]
+    prefix = ""
+    for en_pre, ja_pre in sorted(CT_NAME_PREFIXES.items(), key=lambda kv: -len(kv[0])):
+        if name.startswith(en_pre + " "):
+            prefix, rest = ja_pre, name[len(en_pre) + 1:]
+            break
+    else:
+        rest = name
+    for en in sorted((k for k in species_en_ja if rest == k or rest.startswith(k + " ")), key=len, reverse=True):
+        tail = rest[len(en):].split()
+        tail = ["LEGEND" if t.lower() == "legend" else t for t in tail]
+        if all(t in CT_NAME_SUFFIXES for t in tail):
+            return prefix + species_en_ja[en] + "".join(tail)
+        break
+    return name
+
+
+def add_cardtrader_card_lists(lang, sets, cards, client, set_names=None, species=None, log=print):
+    """For sets that TCGdex lists with an empty card list, builds the list from the matching CardTrader expansion:
+    one card per collector number (id "{set}-{nnn}", localId zero-padded to 3 digits, name in Japanese when it is a
+    species, `altImage`/`altImageSource` from CardTrader, `dataSource` = "cardtrader"), appended to `cards` and to the
+    set's `cards`. Never raises (missing token or CardTrader down: logged, the sets stay empty). Returns sets filled."""
+    if client is None:
+        log(f"{lang}: CARDTRADER_TOKEN not set, skipping CardTrader card lists")
+        return 0
+    try:
+        set_names = load_ja_set_names() if set_names is None else set_names
+        species = load_ja_species() if species is None else species
+        species_en_ja = {}
+        for ja, en in species.items():
+            species_en_ja.setdefault(en, ja)
+        empty = [s for s in sets if not s.get("cards") and not str(s.get("id", "")).startswith(CT_LIST_SKIP_PREFIXES)]
+        if not empty:
+            return 0
+        expansions = client.pokemon_expansions()
+        filled, missed, added = [], [], 0
+        for set_doc in empty:
+            found = list_expansion(set_doc, expansions, set_names, client)
+            if not found:
+                missed.append(set_doc["id"])
+                continue
+            exp, chosen, printed = found
+            if printed != (set_doc.get("cardCount") or {}).get("official"):
+                count = set_doc.setdefault("cardCount", {})
+                count["official"] = printed
+                count["total"] = max(count.get("total") or 0, printed)
+            ref = {k: set_doc[k] for k in ("id", "name") if k in set_doc}
+            briefs = []
+            for n in sorted(chosen):
+                b = chosen[n]
+                local_id = f"{n:03d}"
+                card = {"id": f"{set_doc['id']}-{local_id}", "localId": local_id,
+                        "name": japanese_card_name(b.get("name"), species_en_ja), "set": dict(ref),
+                        "dataSource": "cardtrader"}
+                url = blueprint_image(b)
+                if url:
+                    card["altImage"], card["altImageSource"] = url, "cardtrader"
+                cards.append(card)
+                briefs.append({k: card[k] for k in ("id", "localId", "name", "altImage", "altImageSource") if k in card})
+            set_doc["cards"] = briefs
+            set_doc["cardsSource"] = "cardtrader"
+            count = set_doc.setdefault("cardCount", {})
+            count["total"] = max(count.get("total") or 0, len(briefs))
+            filled.append(f"{set_doc['id']}={exp.get('code')}")
+            added += len(briefs)
+        cards.sort(key=lambda c: c["id"])
+        log(f"{lang}: CardTrader card lists for {len(filled)}/{len(empty)} empty sets ({added} cards): "
+            f"{', '.join(filled)}; still empty: {', '.join(missed) or '-'}")
+        return len(filled)
+    except Exception as e:  # never fail the build because of an optional source
+        log(f"{lang}: CardTrader card-list step failed, continuing without: {e!r}")
+        return 0
+
+
 # ---- Limitless TCG alternative images (ja only, after the CardTrader step) ----
 LIMITLESS_CDN = "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc"
 LIMITLESS_CODES = {"SV-P": "SVP", "M-P": "MP"}  # TCGdex set id -> Limitless set code (else the same id)
@@ -489,9 +659,12 @@ def fetch_pack_content(lang, get=http_get_json, only_set=None, concurrency=CONCU
         if len(missing) > allowed:
             raise BuildError(f"{lang}: {len(missing)} cards missing details (max {allowed})")
     if lang in IMAGE_LANGS:
+        ct = cardtrader or make_cardtrader_client()
+        add_cardtrader_card_lists(lang, sets, cards, ct, log=log)
         add_missing_images(lang, sets, cards, head=head, log=log)
-        add_cardtrader_images(lang, sets, cards, cardtrader or make_cardtrader_client(), log=log)
+        add_cardtrader_images(lang, sets, cards, ct, log=log)
         add_limitless_images(lang, sets, cards, head=limitless_head or head, log=log)
+        cards.sort(key=lambda c: c["id"])
     return {"schemaVersion": SCHEMA_VERSION, "lang": lang, "sets": sets, "cards": cards}
 
 

@@ -34,6 +34,23 @@ dimensione piena `https://cardtrader.com` + `image.url`, altrimenti `image_url`)
 Campi nuovi, `schemaVersion` invariato. Per aggiornare le due tabelle (nuovi set/Pokemon) rigenerarle dall'app:
 `JapaneseSetNames.kt` -> JSON `{ "setId": "English name" }` ordinato per chiave; `ja_species.tsv` copiato tale e quale.
 
+Solo `ja`, primo passo (prima del server asset): TCGdex elenca circa 80 set giapponesi (ADV, LEGEND come HeartGold
+Collection e SoulSilver Collection, BW, XY, primi Spada e Scudo come Shiny Star V) con nome e numero di carte ma con la
+lista carte vuota, e l'app nasconde i set vuoti. Per questi set (esclusi gli id `CS*`, set cinesi messi sotto `ja`) la
+build ricostruisce la lista dall'espansione CardTrader corrispondente. Candidati in ordine: stesso nome inglese
+(tabella `ja_set_names.json`), tabella alias, stessa sigla; vince il primo i cui blueprint numerati (non sigillati)
+coprono almeno l'80% del totale ufficiale stampato come "n/totale" (almeno un terzo con il totale scritto; le sigle
+CardTrader non seguono sempre TCGdex: `bw1b` e' Black Collection, che su TCGdex e' BW1a). Se TCGdex ha il totale
+sbagliato (Reviving Legends 70, stampato /080) un candidato trovato per nome o alias puo' usare il proprio totale
+stampato, che diventa `cardCount.official`. Una carta per numero (varianti "mirror"/"011h": vince il numero piu'
+semplice), anche oltre il totale (segrete): `id` `{set}-{nnn}`, `localId` a 3 cifre, `name` in giapponese se e' una
+specie (con prefissi sicuri Alolan/Galarian/Hisuian/Paldean/Mega/M/Primal/Team Rocket's e suffissi latini ex, EX, GX,
+V, VMAX, VSTAR, LV.X, LEGEND..., scritto come TCGdex: `ホウオウLEGEND`), altrimenti il nome inglese di CardTrader;
+`set`, `altImage`/`altImageSource` = `"cardtrader"`, `dataSource` = `"cardtrader"`. Il set riceve `cards`,
+`cardsSource` = `"cardtrader"` e `cardCount.total` almeno pari alle carte. Senza token o con CardTrader giu' i set
+restano vuoti (solo log). Quando TCGdex riempira' un set, il passo non lo tocca piu'. Alias aggiunti: ADV1 `exp`,
+ADV5 `uns`, CP6 `ep20`, XY11a `xy11f`, XY11b `xy11`.
+
 ### URL stabile (senza autenticazione)
 
 Release GitHub con tag fisso `catalog-packs`; gli asset vengono sostituiti sul posto:
@@ -151,3 +168,18 @@ PMCG4 `rog`, PMCG5 `gls`, PMCG6 `gcd`, neo1 `gstnw`, neo2 `ctr`, neo3 `awl`, neo
 (わるい Dark, ひかる Shining, ライト Light) and owners ("XのY" -> "X's Y": タケシ Brock, カスミ Misty, マチス Lt. Surge,
 エリカ Erika, ナツメ Sabrina, キョウ Koga, カツラ Blaine, サカキ Giovanni, ロケット団/R団 Rocket, ...). A card matches
 only when exactly one blueprint has that exact name, otherwise nothing (never a wrong photo).
+
+`ja` only, first step (before the asset server): TCGdex lists about 80 Japanese sets (ADV, LEGEND such as HeartGold
+Collection and SoulSilver Collection, BW, XY, early Sword & Shield such as Shiny Star V) with a name and card count but
+an empty card list, and the app hides empty sets. For these sets (except `CS*` ids, Chinese sets filed under `ja`) the
+build rebuilds the list from the matching CardTrader expansion. Candidates in order: same English name, alias table,
+same code; the first whose numbered, non-sealed blueprints cover at least 80% of the official total printed as
+"n/total" (at least a third showing the total) wins (CardTrader codes do not always follow TCGdex: `bw1b` is Black
+Collection, TCGdex BW1a). When TCGdex has a wrong total (Reviving Legends 70, printed /080) a candidate found by name or
+alias may use its own printed total, which becomes `cardCount.official`. One card per number (plainest collector
+number wins), secret cards past the total included: `id` `{set}-{nnn}`, 3-digit `localId`, `name` in Japanese when it
+is a species (safe prefixes and Latin suffixes, written like TCGdex: `ホウオウLEGEND`), else CardTrader's English
+name; `set`, `altImage`/`altImageSource` = `"cardtrader"`, `dataSource` = `"cardtrader"`. The set gets `cards`,
+`cardsSource` = `"cardtrader"` and `cardCount.total` at least the number of cards. Without the token or with
+CardTrader down the sets stay empty (log only). Once TCGdex fills a set the step leaves it alone. New aliases: ADV1
+`exp`, ADV5 `uns`, CP6 `ep20`, XY11a `xy11f`, XY11b `xy11`.
