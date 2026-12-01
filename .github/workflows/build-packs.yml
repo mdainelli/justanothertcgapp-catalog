@@ -30,6 +30,8 @@ jobs:
       - name: Fetch the published index (if any)
         run: curl -fsSL --retry 3 -o previous-index.json "$BASE_URL/index.json" || rm -f previous-index.json
       - name: Build packs
+        env:
+          CARDTRADER_TOKEN: ${{ secrets.CARDTRADER_TOKEN }} # optional: without it the build skips CardTrader images
         run: python3 scripts/build_packs.py --languages languages.json --out dist --previous previous-index.json
       - name: Publish changed packs
         run: |
