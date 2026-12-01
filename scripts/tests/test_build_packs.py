@@ -173,3 +173,179 @@ def test_path_id_encodes_special_ids():
     assert bp.path_id("exu-?") == "exu-%3F"
     assert bp.path_id("exu-%3F") == "exu-%3F"
     assert bp.path_id("swsh3-136") == "swsh3-136"
+
+
+def make_ja_db():
+    base = f"{bp.API}/ja"
+    return {
+        f"{base}/sets": [{"id": "SM1+"}],
+        f"{base}/sets/SM1%2B": {"id": "SM1+", "serie": {"id": "SM"}, "cards": [
+            {"id": "SM1+-1", "localId": "001"}, {"id": "SM1+-2", "localId": "002"}, {"id": "SM1+-3", "localId": "003", "image": "keep"}]},
+        f"{base}/cards/SM1%2B-1": {"id": "SM1+-1", "localId": "001", "set": {"id": "SM1+"}},
+        f"{base}/cards/SM1%2B-2": {"id": "SM1+-2", "localId": "002", "set": {"id": "SM1+"}},
+        f"{base}/cards/SM1%2B-3": {"id": "SM1+-3", "localId": "003", "image": "keep", "set": {"id": "SM1+"}},
+    }
+
+
+def test_ja_images_added_from_asset_server():
+    seen = []
+
+    def head(url):
+        seen.append(url)
+        return 200 if "/001/" in url else 404
+
+    c = bp.fetch_pack_content("ja", get=fake_get(make_ja_db()), head=head, log=lambda *_: None)
+    assert sorted(seen) == [f"{bp.ASSETS}/ja/SM/SM1%2B/001/low.webp", f"{bp.ASSETS}/ja/SM/SM1%2B/002/low.webp"]
+    by = {x["id"]: x for x in c["cards"]}
+    assert by["SM1+-1"]["image"] == f"{bp.ASSETS}/ja/SM/SM1+/001"
+    assert "image" not in by["SM1+-2"] and by["SM1+-3"]["image"] == "keep"
+    brief = {x["id"]: x for x in c["sets"][0]["cards"]}
+    assert brief["SM1+-1"]["image"] == by["SM1+-1"]["image"] and "image" not in brief["SM1+-2"]
+
+
+def test_images_not_checked_for_other_languages():
+    def head(url):
+        raise AssertionError("no network for non-ja")
+
+    bp.fetch_pack_content("en", get=fake_get(make_db()), head=head, log=lambda *_: None)
+
+
+def test_head_status_retries_and_404():
+    calls = []
+
+    def opener(req, timeout):
+        calls.append(req.get_method())
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(req.full_url, 429, "x", {}, None)
+        if len(calls) == 2:
+            raise urllib.error.URLError("boom")
+        r = Resp(b"")
+        r.status = 200
+        return r
+
+    assert bp.http_head_status("http://x", sleep=lambda s: None, opener=opener) == 200
+    assert calls == ["HEAD"] * 3
+
+    def nf(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 404, "x", {}, None)
+
+    assert bp.http_head_status("http://x", sleep=lambda s: None, opener=nf) == 404
+
+
+# ---- CardTrader alternative images ----
+
+class FakeCT:
+    def __init__(self, expansions, blueprints, fail=False):
+        self._e, self._b, self.fail, self.calls = expansions, blueprints, fail, []
+
+    def pokemon_expansions(self):
+        if self.fail:
+            raise bp.BuildError("down")
+        return self._e
+
+    def blueprints(self, expansion_id):
+        self.calls.append(expansion_id)
+        return self._b[expansion_id]
+
+
+def ct_bp(name, number=None, rel=None, preview=None):
+    d = {"name": name, "fixed_properties": {"collector_number": number} if number else {},
+         "image_url": preview or f"https://cardtrader.com/uploads/p/preview_{name}.jpg"}
+    if rel:
+        d["image"] = {"url": rel}
+    return d
+
+
+def ja_sets_cards(set_id, set_name, locals_names):
+    cards = [{"id": f"{set_id}-{lid}", "localId": lid, "name": n, "set": {"id": set_id, "name": set_name}}
+             for lid, n in locals_names]
+    sets = [{"id": set_id, "name": set_name, "cards": [{"id": c["id"], "localId": c["localId"], "name": c["name"]}
+                                                       for c in cards]}]
+    return sets, cards
+
+
+def run_ct(sets, cards, client, names=None, species=None):
+    logs = []
+    n = bp.add_cardtrader_images("ja", sets, cards, client, names or {}, species or {}, log=logs.append)
+    return n, logs
+
+
+def test_ct_code_and_number_match_prefers_full_size():
+    sets, cards = ja_sets_cards("SV1S", "X", [("001", "A"), ("002", "B")])
+    cards[1]["image"] = "https://assets.tcgdex.net/ja/sv/SV1S/002"
+    ct = FakeCT([{"id": 7, "code": "sv1s", "name": "Whatever"}],
+                {7: [ct_bp("Sprigatito", "001/078", rel="/uploads/full/sprig.jpg"), ct_bp("Other", "002/078")]})
+    n, _ = run_ct(sets, cards, ct)
+    assert n == 1
+    assert cards[0]["altImage"] == "https://cardtrader.com/uploads/full/sprig.jpg"
+    assert cards[0]["altImageSource"] == "cardtrader"
+    assert "altImage" not in cards[1]
+    brief = sets[0]["cards"][0]
+    assert brief["altImage"] == cards[0]["altImage"] and brief["altImageSource"] == "cardtrader"
+    assert "altImage" not in sets[0]["cards"][1]
+
+
+def test_ct_name_match_and_preview_fallback():
+    sets, cards = ja_sets_cards("PCG1", "x", [("010", "A")])
+    ct = FakeCT([{"id": 1, "code": "zz", "name": "Other"}, {"id": 2, "code": "yy", "name": "Flight of Legends (Japanese)"}],
+                {2: [ct_bp("Card", "10/80", preview="https://cardtrader.com/uploads/p/preview_a.jpg")]})
+    n, _ = run_ct(sets, cards, ct, names={"PCG1": "Flight of Legends"})
+    assert n == 1 and ct.calls == [2]
+    assert cards[0]["altImage"] == "https://cardtrader.com/uploads/p/preview_a.jpg"
+
+
+def test_ct_number_mismatch_no_match():
+    sets, cards = ja_sets_cards("sv1", "x", [("005", "A")])
+    ct = FakeCT([{"id": 1, "code": "SV1", "name": "n"}], {1: [ct_bp("A", "006/078"), ct_bp("B", "050/078")]})
+    n, _ = run_ct(sets, cards, ct)
+    assert n == 0 and "altImage" not in cards[0]
+
+
+def test_ct_unnumbered_set_unique_and_duplicate_names():
+    sets, cards = ja_sets_cards("PMCG1", "x", [("001", "ピカチュウ"), ("002", "フシギダネ"), ("003", "ヒトカゲ")])
+    species = {"ピカチュウ": "Pikachu", "フシギダネ": "Bulbasaur", "ヒトカゲ": "Charmander"}
+    ct = FakeCT([{"id": 1, "code": "pmcg1", "name": "n"}],
+                {1: [ct_bp("Pikachu"), ct_bp("Pikachu"), ct_bp("Bulbasaur"), ct_bp("Charmander Holo", None),
+                     ct_bp("Charmander Foo", None)]})
+    n, _ = run_ct(sets, cards, ct, species=species)
+    assert n == 1
+    assert "altImage" not in cards[0]  # duplicate name: no image
+    assert "altImage" in cards[1]
+    assert "altImage" not in cards[2]  # two prefix matches: ambiguous
+
+
+def test_ct_sealed_product_skipped():
+    sets, cards = ja_sets_cards("PMCG1", "x", [("001", "ピカチュウ")])
+    ct = FakeCT([{"id": 1, "code": "pmcg1", "name": "n"}], {1: [ct_bp("Pikachu Starter Deck"), ct_bp("Pikachu")]})
+    n, _ = run_ct(sets, cards, ct, species={"ピカチュウ": "Pikachu"})
+    assert n == 1
+    assert cards[0]["altImage"].endswith("preview_Pikachu.jpg")  # not ambiguous: the deck is ignored
+    sets, cards = ja_sets_cards("PMCG1", "x", [("001", "ピカチュウ")])
+    ct = FakeCT([{"id": 1, "code": "pmcg1", "name": "n"}], {1: [ct_bp("Pikachu Booster Box")]})
+    assert run_ct(sets, cards, ct, species={"ピカチュウ": "Pikachu"})[0] == 0
+
+
+def test_ct_no_token_and_errors_do_not_fail():
+    assert bp.make_cardtrader_client({}) is None
+    assert isinstance(bp.make_cardtrader_client({"CARDTRADER_TOKEN": "t"}), bp.CardTraderClient)
+    sets, cards = ja_sets_cards("sv1", "x", [("001", "A")])
+    n, logs = run_ct(sets, cards, None)
+    assert n == 0 and "altImage" not in cards[0] and any("CARDTRADER_TOKEN" in m for m in logs)
+    n, logs = run_ct(sets, cards, FakeCT([], {}, fail=True))
+    assert n == 0 and any("failed" in m for m in logs)
+
+
+def test_ct_normalization_and_data_files():
+    assert bp.norm_set_name("Pokémon Jungle (Japanese)") == "pokemonjungle"
+    assert bp.number_part("015/062 ©1999") == 15 and bp.number_part("009/165R-g") == 9 and bp.number_part("x") is None
+    assert len(bp.load_ja_set_names()) > 100 and bp.load_ja_species()["ピカチュウ"] == "Pikachu"
+
+
+def test_fetch_content_ja_uses_injected_cardtrader():
+    db = make_db("ja")
+    for cid in ("a1-1", "a1-2"):
+        db[f"{bp.API}/ja/cards/{cid}"]["set"] = {"id": "a1"}
+        db[f"{bp.API}/ja/cards/{cid}"]["localId"] = cid[-1]
+    ct = FakeCT([{"id": 1, "code": "a1", "name": "A"}], {1: [ct_bp("X", "1"), ct_bp("Y", "2")]})
+    c = bp.fetch_pack_content("ja", get=fake_get(db), head=lambda url: 404, cardtrader=ct, log=lambda *_: None)
+    assert all(x["altImageSource"] == "cardtrader" for x in c["cards"] if x["id"].startswith("a1"))

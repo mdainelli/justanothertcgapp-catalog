@@ -13,6 +13,27 @@ Per aggiungere o togliere una lingua basta modificare `languages.json` (`{"langu
 codici TCGdex) e rilanciare il workflow: la lingua aggiunta viene costruita, quella tolta sparisce dall'indice e il
 suo file viene cancellato dalla release.
 
+Solo per `ja`: TCGdex non ha il campo `image` per molte carte giapponesi (Sole e Luna, Spada e Scudo) anche se le
+immagini esistono sul server. Per ogni carta `ja` senza `image` la build fa una HEAD su
+`https://assets.tcgdex.net/ja/{serie}/{set}/{localId}/low.webp` (16 in parallelo, con retry su 429/5xx; 404 = assente)
+e, se risponde 200, scrive `image` = `https://assets.tcgdex.net/ja/{serie}/{set}/{localId}` (URL base, come le altre) sia
+nella carta sia nella lista carte del set. Le carte che hanno gia' `image` non cambiano; quante immagini sono state
+aggiunte viene stampato nel log.
+
+Solo per `ja`, dopo il passo del server asset: per le carte ancora senza `image` la build usa l'API CardTrader
+(`https://api.cardtrader.com/api/v2`, token nel secret `CARDTRADER_TOKEN`; se manca o CardTrader non risponde la build
+prosegue senza, solo log). Set: sigla TCGdex minuscola = `code` dell'espansione CardTrader, altrimenti nome inglese del
+set (tabella [`data/ja_set_names.json`](data/ja_set_names.json), copia di `JapaneseSetNames.kt` dell'app) uguale al nome
+dell'espansione dopo la normalizzazione (minuscolo, senza accenti, senza le parole "jp"/"japanese", solo lettere e
+cifre); l'abbinamento deve essere univoco. Carta: parte numerica di `localId` (zeri iniziali ignorati) = parte numerica
+del `collector_number`; nei set senza numeri (vecchie serie) per nome inglese del Pokemon
+([`data/ja_species.tsv`](data/ja_species.tsv), copia di `ja_species.tsv` dell'app) solo se un unico blueprint del set ha
+quel nome (prefisso ammesso solo se unico). I prodotti sigillati (senza numero, nome con Booster/Box/Deck/Pack...) sono
+ignorati. Il pacchetto aggiunge alla carta e alla sua voce nella lista del set `altImage` (URL completo: immagine a
+dimensione piena `https://cardtrader.com` + `image.url`, altrimenti `image_url`) e `altImageSource` = `"cardtrader"`.
+Campi nuovi, `schemaVersion` invariato. Per aggiornare le due tabelle (nuovi set/Pokemon) rigenerarle dall'app:
+`JapaneseSetNames.kt` -> JSON `{ "setId": "English name" }` ordinato per chiave; `ja_species.tsv` copiato tale e quale.
+
 ### URL stabile (senza autenticazione)
 
 Release GitHub con tag fisso `catalog-packs`; gli asset vengono sostituiti sul posto:
@@ -81,3 +102,22 @@ uncompressedSize, setCount, cardCount`; a language is re-uploaded only when its 
 its entry (and version) is kept. Pack = `{schemaVersion, lang, sets[], cards[]}` with the unmodified TCGdex set and
 card documents (cards without `pricing`/`updated`), sorted by id. No images, no prices. Formats are versioned by
 `schemaVersion`; additive changes keep it.
+
+For `ja` only, cards without an `image` field are looked up on the TCGdex asset server: the build sends a HEAD to
+`https://assets.tcgdex.net/ja/{serie}/{set}/{localId}/low.webp` (16 in parallel, retries on 429/5xx/network errors,
+404 = missing) and on 200 sets `image` to the base URL `https://assets.tcgdex.net/ja/{serie}/{set}/{localId}` on the
+card and in the set's card list. Cards that already have `image` are untouched; the number of added images is logged.
+
+`ja` only, after the asset-server step: for cards still without `image` the build uses the CardTrader API
+(`https://api.cardtrader.com/api/v2`, token in the `CARDTRADER_TOKEN` secret; without it, or if CardTrader is down, the
+build continues and only logs). Set: lowercased TCGdex id = CardTrader expansion `code`, else the English set name
+(table [`data/ja_set_names.json`](data/ja_set_names.json), a copy of the app's `JapaneseSetNames.kt`) equal to the
+expansion name after normalization (lowercase, no accents, without the words "jp"/"japanese", letters and digits only);
+the match must be unique. Card: numeric part of `localId` (leading zeros ignored) = numeric part of `collector_number`;
+in sets without numbers (old series) by English Pokemon name ([`data/ja_species.tsv`](data/ja_species.tsv), a copy of
+the app's `ja_species.tsv`) only when exactly one blueprint of the set has that name (prefix match only if unique).
+Sealed products (no number, name with Booster/Box/Deck/Pack...) are ignored. The pack adds `altImage` (full URL:
+full-size `https://cardtrader.com` + `image.url`, else `image_url`) and `altImageSource` = `"cardtrader"` to the card
+and to its entry in the set's card list. New fields, `schemaVersion` unchanged. To refresh the two tables (new
+sets/Pokemon) regenerate them from the app: `JapaneseSetNames.kt` -> JSON `{ "setId": "English name" }` sorted by key;
+`ja_species.tsv` copied as is.
