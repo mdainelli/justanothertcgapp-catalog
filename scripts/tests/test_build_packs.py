@@ -173,3 +173,60 @@ def test_path_id_encodes_special_ids():
     assert bp.path_id("exu-?") == "exu-%3F"
     assert bp.path_id("exu-%3F") == "exu-%3F"
     assert bp.path_id("swsh3-136") == "swsh3-136"
+
+
+def make_ja_db():
+    base = f"{bp.API}/ja"
+    return {
+        f"{base}/sets": [{"id": "SM1+"}],
+        f"{base}/sets/SM1%2B": {"id": "SM1+", "serie": {"id": "SM"}, "cards": [
+            {"id": "SM1+-1", "localId": "001"}, {"id": "SM1+-2", "localId": "002"}, {"id": "SM1+-3", "localId": "003", "image": "keep"}]},
+        f"{base}/cards/SM1%2B-1": {"id": "SM1+-1", "localId": "001", "set": {"id": "SM1+"}},
+        f"{base}/cards/SM1%2B-2": {"id": "SM1+-2", "localId": "002", "set": {"id": "SM1+"}},
+        f"{base}/cards/SM1%2B-3": {"id": "SM1+-3", "localId": "003", "image": "keep", "set": {"id": "SM1+"}},
+    }
+
+
+def test_ja_images_added_from_asset_server():
+    seen = []
+
+    def head(url):
+        seen.append(url)
+        return 200 if "/001/" in url else 404
+
+    c = bp.fetch_pack_content("ja", get=fake_get(make_ja_db()), head=head, log=lambda *_: None)
+    assert sorted(seen) == [f"{bp.ASSETS}/ja/SM/SM1%2B/001/low.webp", f"{bp.ASSETS}/ja/SM/SM1%2B/002/low.webp"]
+    by = {x["id"]: x for x in c["cards"]}
+    assert by["SM1+-1"]["image"] == f"{bp.ASSETS}/ja/SM/SM1+/001"
+    assert "image" not in by["SM1+-2"] and by["SM1+-3"]["image"] == "keep"
+    brief = {x["id"]: x for x in c["sets"][0]["cards"]}
+    assert brief["SM1+-1"]["image"] == by["SM1+-1"]["image"] and "image" not in brief["SM1+-2"]
+
+
+def test_images_not_checked_for_other_languages():
+    def head(url):
+        raise AssertionError("no network for non-ja")
+
+    bp.fetch_pack_content("en", get=fake_get(make_db()), head=head, log=lambda *_: None)
+
+
+def test_head_status_retries_and_404():
+    calls = []
+
+    def opener(req, timeout):
+        calls.append(req.get_method())
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(req.full_url, 429, "x", {}, None)
+        if len(calls) == 2:
+            raise urllib.error.URLError("boom")
+        r = Resp(b"")
+        r.status = 200
+        return r
+
+    assert bp.http_head_status("http://x", sleep=lambda s: None, opener=opener) == 200
+    assert calls == ["HEAD"] * 3
+
+    def nf(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 404, "x", {}, None)
+
+    assert bp.http_head_status("http://x", sleep=lambda s: None, opener=nf) == 404

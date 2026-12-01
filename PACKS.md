@@ -13,6 +13,13 @@ Per aggiungere o togliere una lingua basta modificare `languages.json` (`{"langu
 codici TCGdex) e rilanciare il workflow: la lingua aggiunta viene costruita, quella tolta sparisce dall'indice e il
 suo file viene cancellato dalla release.
 
+Solo per `ja`: TCGdex non ha il campo `image` per molte carte giapponesi (Sole e Luna, Spada e Scudo) anche se le
+immagini esistono sul server. Per ogni carta `ja` senza `image` la build fa una HEAD su
+`https://assets.tcgdex.net/ja/{serie}/{set}/{localId}/low.webp` (16 in parallelo, con retry su 429/5xx; 404 = assente)
+e, se risponde 200, scrive `image` = `https://assets.tcgdex.net/ja/{serie}/{set}/{localId}` (URL base, come le altre) sia
+nella carta sia nella lista carte del set. Le carte che hanno gia' `image` non cambiano; quante immagini sono state
+aggiunte viene stampato nel log.
+
 ### URL stabile (senza autenticazione)
 
 Release GitHub con tag fisso `catalog-packs`; gli asset vengono sostituiti sul posto:
@@ -81,3 +88,8 @@ uncompressedSize, setCount, cardCount`; a language is re-uploaded only when its 
 its entry (and version) is kept. Pack = `{schemaVersion, lang, sets[], cards[]}` with the unmodified TCGdex set and
 card documents (cards without `pricing`/`updated`), sorted by id. No images, no prices. Formats are versioned by
 `schemaVersion`; additive changes keep it.
+
+For `ja` only, cards without an `image` field are looked up on the TCGdex asset server: the build sends a HEAD to
+`https://assets.tcgdex.net/ja/{serie}/{set}/{localId}/low.webp` (16 in parallel, retries on 429/5xx/network errors,
+404 = missing) and on 200 sets `image` to the base URL `https://assets.tcgdex.net/ja/{serie}/{set}/{localId}` on the
+card and in the set's card list. Cards that already have `image` are untouched; the number of added images is logged.
