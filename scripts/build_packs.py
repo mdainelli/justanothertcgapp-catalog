@@ -229,8 +229,30 @@ def is_sealed(bp):
     return not blueprint_number(bp) and bool(SEALED_RE.search(bp.get("name") or ""))
 
 
+# TCGdex set id -> CardTrader expansion code for old sets whose code/name do not match (checked first)
+CT_SET_ALIASES = {
+    "PMCG1": "1ep", "PMCG2": "jun", "PMCG3": "myf", "PMCG4": "rog", "PMCG5": "gls", "PMCG6": "gcd",
+    "neo1": "gstnw", "neo2": "ctr", "neo3": "awl", "neo4": "del", "VS1": "pvs", "web1": "pwe", "SM1p": "sm1plus",
+}
+LV_RE = re.compile(r"\s+Lv\.?\s*\d+.*$", re.I)
+# Japanese owner prefix ("XのY") -> English owner as CardTrader writes it ("X's Y")
+CT_OWNERS = {
+    "タケシ": "Brock", "カスミ": "Misty", "マチス": "Lt. Surge", "エリカ": "Erika", "ナツメ": "Sabrina",
+    "キョウ": "Koga", "カツラ": "Blaine", "サカキ": "Giovanni", "ロケット団": "Rocket", "R団": "Rocket",
+    "ハヤト": "Falkner", "ツクシ": "Bugsy", "アカネ": "Whitney", "マツバ": "Morty", "シジマ": "Chuck",
+    "ミカン": "Jasmine", "ヤナギ": "Pryce", "イブキ": "Clair", "アンズ": "Janine",
+}
+CT_PREFIXES = {"わるい": "Dark", "ひかる": "Shining", "ライト": "Light"}
+
+
 def match_expansion(set_doc, expansions, set_names):
-    """The CardTrader expansion of a TCGdex set: code == lowercased set id, else normalized English name. Must be unique."""
+    """The CardTrader expansion of a TCGdex set: explicit alias table, else code == lowercased set id, else normalized
+    English name. Must be unique."""
+    alias = CT_SET_ALIASES.get(set_doc.get("id"))
+    if alias:
+        hits = [e for e in expansions if (e.get("code") or "").lower() == alias]
+        if len(hits) == 1:
+            return hits[0]
     sid = (set_doc.get("id") or "").lower()
     by_code = [e for e in expansions if sid and (e.get("code") or "").lower() == sid]
     if len(by_code) == 1:
@@ -251,20 +273,45 @@ def english_species(ja_name, species):
     return species[best] if best else None
 
 
-def unique_by_name(en, blueprints):
-    """The only blueprint named `en` (case-insensitive); else the only one whose name starts with it; else None."""
+def strip_level(name):
+    """CardTrader level suffix removed: "Brock's Zubat Lv.11" -> "Brock's Zubat"."""
+    return LV_RE.sub("", name or "").strip()
+
+
+def english_card_name(ja_name, species):
+    """(English name, plain) for a Japanese card name: species table plus the safe prefixes ("わるい" Dark, "ひかる"
+    Shining, "ライト" Light) and owners ("XのY" -> "X's Y"). `plain` is True for a bare species name. None if unknown."""
+    if not ja_name:
+        return None
+    if ja_name in species:
+        return species[ja_name], True
+    for pre, en_pre in CT_PREFIXES.items():
+        if ja_name.startswith(pre) and ja_name[len(pre):] in species:
+            return f"{en_pre} {species[ja_name[len(pre):]]}", False
+    for owner, en_owner in CT_OWNERS.items():
+        if ja_name.startswith(owner + "の") and ja_name[len(owner) + 1:] in species:
+            return f"{en_owner}'s {species[ja_name[len(owner) + 1:]]}", False
+    en = english_species(ja_name, species)
+    return (en, True) if en else None
+
+
+def unique_by_name(en, blueprints, allow_prefix=True):
+    """The only blueprint whose name (level suffix stripped) equals `en`, case-insensitive; else (plain names only)
+    the only one whose name starts with it; else None."""
     en = en.lower()
-    exact = [b for b in blueprints if (b.get("name") or "").lower() == en]
+    exact = [b for b in blueprints if strip_level(b.get("name")).lower() == en]
     if exact:
         return exact[0] if len(exact) == 1 else None
-    pre = [b for b in blueprints if re.match(re.escape(en) + r"\b", (b.get("name") or "").lower())]
+    if not allow_prefix:
+        return None
+    pre = [b for b in blueprints if re.match(re.escape(en) + r"\b", strip_level(b.get("name")).lower())]
     return pre[0] if len(pre) == 1 else None
 
 
 def match_blueprint(card, blueprints, species):
     cards_bps = [b for b in blueprints if not is_sealed(b)]
     numbered = [b for b in cards_bps if blueprint_number(b)]
-    if numbered:
+    if numbered and len(numbered) * 2 >= len(cards_bps):  # a few stray numbers in an old set do not make it numbered
         n = number_part(card.get("localId"))
         if n is None:
             return None
@@ -274,8 +321,8 @@ def match_blueprint(card, blueprints, species):
         # several printings share a number (variants like "009/165R-g"): prefer the plain one, else the first
         hits.sort(key=lambda b: len(re.sub(r"[\d/\s]", "", blueprint_number(b))))
         return hits[0]
-    en = english_species(card.get("name") or "", species)
-    return unique_by_name(en, cards_bps) if en else None
+    found = english_card_name(card.get("name") or "", species)
+    return unique_by_name(found[0], cards_bps, allow_prefix=found[1]) if found else None
 
 
 def add_cardtrader_images(lang, sets, cards, client, set_names=None, species=None, log=print):
@@ -323,6 +370,55 @@ def add_cardtrader_images(lang, sets, cards, client, set_names=None, species=Non
         return 0
 
 
+# ---- Limitless TCG alternative images (ja only, after the CardTrader step) ----
+LIMITLESS_CDN = "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc"
+LIMITLESS_CODES = {"SV-P": "SVP", "M-P": "MP"}  # TCGdex set id -> Limitless set code (else the same id)
+LIMITLESS_SKIP_SERIES = {"PMCG", "neo", "VS", "web", "e", "PCG"}  # series Limitless has no pages for
+LIMITLESS_CONCURRENCY = 8
+
+
+def limitless_url(card, serie_id):
+    """Candidate Limitless image URL of a card, None for series Limitless does not cover or without a number."""
+    set_id = (card.get("set") or {}).get("id")
+    n = number_part(card.get("localId"))
+    if not set_id or n is None or serie_id in LIMITLESS_SKIP_SERIES:
+        return None
+    code = LIMITLESS_CODES.get(set_id, set_id)
+    return f"{LIMITLESS_CDN}/{urllib.parse.quote(code)}/{urllib.parse.quote(code)}_{n}_R_JP.png"
+
+
+def add_limitless_images(lang, sets, cards, head=http_head_status, concurrency=LIMITLESS_CONCURRENCY, log=print):
+    """For cards still without `image` and `altImage`, HEADs the predictable Limitless URL and on 200 sets `altImage`
+    and `altImageSource` ("limitless") on the card and in the set's card list. A failed check counts as missing."""
+    serie_by_set = {s["id"]: (s.get("serie") or {}).get("id") for s in sets}
+    todo = []
+    for card in cards:
+        if card.get("image") or card.get("altImage"):
+            continue
+        url = limitless_url(card, serie_by_set.get((card.get("set") or {}).get("id")))
+        if url:
+            todo.append((card, url))
+
+    def check(item):
+        try:
+            return head(item[1]) == 200
+        except Exception:
+            return False
+
+    with concurrent.futures.ThreadPoolExecutor(concurrency) as pool:
+        found = list(pool.map(check, todo))
+    added = {c["id"]: u for (c, u), ok in zip(todo, found) if ok}
+    for card in cards:
+        if card.get("id") in added:
+            card["altImage"], card["altImageSource"] = added[card["id"]], "limitless"
+    for s in sets:
+        for brief in s.get("cards", []):
+            if not brief.get("image") and not brief.get("altImage") and brief.get("id") in added:
+                brief["altImage"], brief["altImageSource"] = added[brief["id"]], "limitless"
+    log(f"{lang}: added {len(added)} Limitless image(s) (checked {len(todo)} cards without image)")
+    return len(added)
+
+
 def load_languages(path):
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
@@ -361,7 +457,7 @@ def canonical(obj):
 
 
 def fetch_pack_content(lang, get=http_get_json, only_set=None, concurrency=CONCURRENCY, log=print,
-                       head=http_head_status, cardtrader=None):
+                       head=http_head_status, cardtrader=None, limitless_head=None):
     """Returns the pack content dict: sets (full set documents, card lists inside) and cards (full details)."""
     set_list = get(f"{API}/{lang}/sets")
     ids = sorted(s["id"] for s in set_list)
@@ -395,6 +491,7 @@ def fetch_pack_content(lang, get=http_get_json, only_set=None, concurrency=CONCU
     if lang in IMAGE_LANGS:
         add_missing_images(lang, sets, cards, head=head, log=log)
         add_cardtrader_images(lang, sets, cards, cardtrader or make_cardtrader_client(), log=log)
+        add_limitless_images(lang, sets, cards, head=limitless_head or head, log=log)
     return {"schemaVersion": SCHEMA_VERSION, "lang": lang, "sets": sets, "cards": cards}
 
 
