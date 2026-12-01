@@ -112,7 +112,10 @@ def add_missing_images(lang, sets, cards, head=http_head_status, concurrency=IMA
     def check(item):
         _, serie_id, set_id, local_id = item
         path = "/".join(path_id(x) for x in (lang, serie_id, set_id, local_id))
-        return head(f"{ASSETS}/{path}/low.webp") == 200
+        try:
+            return head(f"{ASSETS}/{path}/low.webp") == 200
+        except BuildError:
+            return False  # a flaky asset server must not block the weekly build: retried next week
 
     with concurrent.futures.ThreadPoolExecutor(concurrency) as pool:
         found = list(pool.map(check, todo))
