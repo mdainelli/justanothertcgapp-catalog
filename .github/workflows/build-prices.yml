@@ -19,7 +19,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 240
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -35,13 +35,23 @@ jobs:
         run: |
           tag="$(jq -r .tag dist-prices/prices-index.json)"
           echo "TAG=$tag" >> "$GITHUB_ENV"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            # same-day rerun: replace the assets in place
-            gh release upload "$tag" dist-prices/*.json.gz --clobber
-          else
-            gh release create "$tag" dist-prices/*.json.gz --prerelease --title "Prices $tag" \
-              --notes "Daily price files, see PRICES.md. Do not edit."
-          fi
+          repo="${{ github.repository }}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --title "Prices $tag" \
+            --notes "Daily price files, see PRICES.md. Do not edit."
+          # Uploading ~400 assets at once trips GitHub's secondary rate limit (HTTP 403), so upload one file at a
+          # time, pause between files, and wait and retry on failure.
+          uploaded=0
+          for f in dist-prices/*.json.gz; do
+            name="$(basename "$f")"
+            for attempt in 1 2 3 4 5 6 7 8; do
+              if gh release upload "$tag" "$f" --clobber; then break; fi
+              if [ "$attempt" = 8 ]; then echo "giving up on $name"; exit 1; fi
+              wait=$((attempt * 45)); echo "upload of $name failed (attempt $attempt), waiting ${wait}s"; sleep "$wait"
+            done
+            uploaded=$((uploaded + 1))
+            sleep 2
+          done
+          echo "uploaded $uploaded files"
       - name: Publish the index
         run: |
           gh release view "$INDEX_TAG" >/dev/null 2>&1 || gh release create "$INDEX_TAG" --title "Catalog prices" \
